@@ -11,5 +11,5 @@
     "test": "node --test",
     "build": "node scripts/build.mjs"
   },
-  "dependencies": {"@libsql/client": "0.18.0"}
+  "dependencies": {"mongodb": "6.22.0"}
 }

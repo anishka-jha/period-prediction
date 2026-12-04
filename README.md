@@ -1,32 +1,40 @@
 # HERa
 
-For Vercel deployment, see [VERCEL.md](VERCEL.md). The repository now supports remote SQL storage and a serverless API alongside the local SQLite workflow.
+HERa records cycle dates, symptoms and the impact on daily life, then prepares a summary you can review for an appointment.
 
-For the current account-based release and public hosting steps, see [DEPLOY.md](DEPLOY.md). That guide supersedes the earlier demo notes below.
+## Open in VS Code and run locally
 
-HERa turns daily period and symptom logs into patterns you can review and a summary you can bring to an appointment.
+Open this folder, then use Terminal → New Terminal and run:
 
-## Run in VS Code
+```powershell
+node server.mjs
+```
 
-1. Extract the ZIP. Open the extracted **HERa-Fresh** folder in VS Code. It contains `package.json` and `server.mjs`.
-2. Open **Terminal → New Terminal**. Run `node server.mjs` using Node.js 22.13 or newer. On the original Windows laptop you can run ` .\Start-HERa.cmd` if Node is missing from PATH.
-3. Keep the terminal open. When it says **HERa is ready**, open **http://127.0.0.1:8090** in Chrome or Edge.
+Use Node.js 24. Keep the terminal open and visit http://127.0.0.1:8090 after the ready message. On the original Windows laptop, `Start-HERa.cmd` also attempts to use Codex's bundled Node. The local SQLite workflow needs no package download.
 
-If the old HERa server is already using port 8090, stop it with Ctrl+C in its terminal. Alternatively, run `$env:PORT=8091` followed by `node server.mjs`, and open **http://127.0.0.1:8091**.
+Choose **Open my diary** to create an account. Sample entries stay separate. Personal entries and sessions persist in `data/diary.sqlite`. Keep the data folder private. If port 8090 is busy, stop the older HERa terminal first.
 
-## Demo flow
+## GitHub and Vercel
 
-Open Today and select **Low energy**. The palette and card layout change. Click **Log today**, enter pain and flow, then open **Sleep, daily impact and notes** and check **Missed school/work**. Save the day and open **Visit Prep**. Review the summary and select **Print / Save as PDF**. Use **Why this range?** on Today to see which intervals drive the estimate. **Focused** brings the pain chart onto Today.
+Source repository: https://github.com/anishka-jha/period-prediction
 
-The sample diary starts with four period starts and is editable for the current page session. Choose **Open my diary** for an empty single-user diary with persistent SQLite storage. Settings includes symptom-only mode, a saved check-in time, JSON export and deletion. The check-in time does not send notifications.
+The hosted backend now supports MongoDB Atlas. Follow [VERCEL.md](VERCEL.md) to configure the Atlas URI and deploy. Install hosted dependencies with `npm ci`. The connection string belongs in Vercel's secret settings, outside source code.
 
-## Code and scope
+## Included features
 
-- `web/index.html`, `web/style.css` and `web/app.js` are the responsive web frontend.
-- `server.mjs` serves the frontend and JSON API. Node's built-in SQLite stores personal entries and preferences in `data/diary.sqlite`. Node creates the file at first launch.
-- `cycle.mjs` calculates an approximate range. It withholds the range for insufficient history, outlying intervals or a range that has passed. This is an educational estimate, not a diagnosis or fertility tool.
-- `node --test` checks estimator behavior.
+- Account creation, login, logout and account deletion.
+- Calendar with daily flow, period starts, pain, mood, energy, sleep, tags and notes.
+- Low energy, Steady and Focused interfaces.
+- Approximate next-period range with explanation and interval exclusions.
+- Symptom charts and a Visit Prep report with date/field selection and print-to-PDF.
+- JSON import/export, daily check-in preferences and reminders while the site is open.
+- Period, symptom-only, conception, pregnancy and perimenopause diary modes.
+- Source-linked education.
 
-This first demo uses vanilla JavaScript, Node and SQLite instead of the proposed Next.js/Prisma stack, so it needs no dependency installation. Personal data is stored locally without multi-user login. The server binds to loopback. Use sample data for presentations.
+Wearables, background push, native widgets, clinician/partner sharing, AI Q&A and password recovery remain pending. The app does not produce a diagnosis or fertility certainty.
 
-The broader roadmap includes accounts, notifications, cycle exclusions, pregnancy and perimenopause diaries, native and wearable integrations, partner sharing, clinician access and educational Q&A.
+## Code
+
+`web/` contains the frontend. `server.mjs` handles validation and authenticated routes. `accounts.mjs` manages hashed passwords and sessions. `mongo-store.mjs` implements Atlas operations. `sqlite-store.mjs` preserves existing local diaries. `cycle.mjs` implements the planning heuristic. `api/index.mjs` is the Vercel entry point.
+
+Run `node --test` for local regression checks and `node scripts/build.mjs` to build the static frontend. Live Atlas and Vercel behavior must be checked after deployment.

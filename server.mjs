@@ -9,16 +9,6 @@ const origin = configuredOrigin ? new URL(configuredOrigin) : null;
 if (origin && origin.protocol !== 'https:') throw Error('APP_ORIGIN must use HTTPS.');
 const db = await openDatabase();
 const auth = await accounts(db,!!origin || !!process.env.VERCEL);
-await db.exec(`
-  CREATE TABLE IF NOT EXISTS diary (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL, entry TEXT NOT NULL, PRIMARY KEY(user_id,date));
-  CREATE TABLE IF NOT EXISTS preferences (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, value TEXT NOT NULL);
-`);
-const list = db.prepare('SELECT entry FROM diary WHERE user_id=? ORDER BY date');
-const save = db.prepare('INSERT INTO diary VALUES (?,?,?) ON CONFLICT(user_id,date) DO UPDATE SET entry=excluded.entry');
-const remove = db.prepare('DELETE FROM diary WHERE user_id=? AND date=?');
-const clear = db.prepare('DELETE FROM diary WHERE user_id=?');
-const prefs = db.prepare('SELECT value FROM preferences WHERE user_id=?');
-const setPrefs = db.prepare('INSERT INTO preferences VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET value=excluded.value');
 const selectFields = ({date,flow,start,pain,mood,energy,sleep,impact,notes,exclude=false,tags=[]}) =>
   ({date,flow,start,pain,mood,energy,sleep,impact,notes,exclude,tags});
 
@@ -94,49 +84,41 @@ export async function handler(req,res) {
     }
     const user = await auth.identify(req);
     if (url === '/api/state' && method === 'GET') {
-      return json(user ? {user:{email:user.email},entries:(await list.all(user.id)).map(row=>JSON.parse(row.entry)),settings:JSON.parse((await prefs.get(user.id))?.value || '{}')} : {user:null,entries:[],settings:{}});
+      return json(user ? {user:{email:user.email},entries:await db.listEntries(user.id),settings:await db.getSettings(user.id)} : {user:null,entries:[],settings:{}});
     }
     if (url.startsWith('/api/') && !user) return json({error:'Sign in to access your diary.'},401);
     if (url==='/api/account' && method==='DELETE') {
-      await db.batch([
-        {sql:'DELETE FROM sessions WHERE user_id=?',args:[user.id]},
-        {sql:'DELETE FROM diary WHERE user_id=?',args:[user.id]},
-        {sql:'DELETE FROM preferences WHERE user_id=?',args:[user.id]},
-        {sql:'DELETE FROM users WHERE id=?',args:[user.id]}
-      ]);
+      await db.deleteAccount(user.id);
       await auth.logout(req,res);
       return json({ok:true});
     }
     if (url==='/api/import' && method==='POST') {
       const {entries}=(await body(req,2000000)) || {};
       if (!Array.isArray(entries) || entries.length>2000 || !entries.every(validEntry)) return json({error:'Choose a HERa JSON export with up to 2,000 valid entries.'},400);
-      await db.batch(entries.map(entry=>({
-        sql:'INSERT INTO diary VALUES (?,?,?) ON CONFLICT(user_id,date) DO UPDATE SET entry=excluded.entry',
-        args:[user.id,entry.date,JSON.stringify(selectFields(entry))]
-      })));
+      await db.importEntries(user.id,entries.map(selectFields));
       return json({count:entries.length});
     }
     if (url === '/api/entry' && method === 'PUT') {
       const entry = await body(req);
       if (!validEntry(entry)) return json({error:'Check the date, scores and flow. A period start requires light, medium or heavy flow.'},400);
-      await save.run(user.id,entry.date,JSON.stringify(selectFields(entry)));
+      await db.saveEntry(user.id,selectFields(entry));
       return json({ok:true});
     }
     if (url.startsWith('/api/entry/') && method === 'DELETE') {
       const date = url.slice('/api/entry/'.length);
       if (!validDay(date)) return json({error:'Invalid date.'},400);
-      await remove.run(user.id,date);
+      await db.deleteEntry(user.id,date);
       return json({ok:true});
     }
     if (url === '/api/entries' && method === 'DELETE') {
-      await clear.run(user.id);
+      await db.clearEntries(user.id);
       return json({ok:true});
     }
     if (url === '/api/settings' && method === 'PUT') {
       const {view,mode,reminder} = (await body(req)) || {};
       if (!['steady','low','focused'].includes(view) || !['cycle','symptoms','conceive','pregnancy','perimenopause'].includes(mode)
         || typeof reminder !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$|^$/.test(reminder)) return json({error:'Invalid preferences.'},400);
-      await setPrefs.run(user.id,JSON.stringify({view,mode,reminder}));
+      await db.saveSettings(user.id,{view,mode,reminder});
       return json({ok:true});
     }
     return json({error:'Page not found.'},404);
