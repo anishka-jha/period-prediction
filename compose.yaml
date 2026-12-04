@@ -1,0 +1,29 @@
+services:
+  hera:
+    build: .
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: https://${HERA_DOMAIN:?Set HERA_DOMAIN in .env}
+    volumes:
+      - diary:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      HERA_DOMAIN: ${HERA_DOMAIN:?Set HERA_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  diary:
+  caddy_data:
+  caddy_config:
