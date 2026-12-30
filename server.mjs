@@ -7,6 +7,7 @@ import {timingSafeEqual} from 'node:crypto';
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
 const configuredOrigin = process.env.APP_ORIGIN || (vercelHost ? 'https://'+vercelHost : null);
 const origin = configuredOrigin ? new URL(configuredOrigin) : null;
+const allowedOrigins = new Set([configuredOrigin,...(process.env.APP_ORIGINS || '').split(',')].map(value=>value?.trim()).filter(Boolean).map(value=>new URL(value).origin));
 if (origin && origin.protocol !== 'https:') throw Error('APP_ORIGIN must use HTTPS.');
 const db = await openDatabase();
 const auth = await accounts(db,!!origin || !!process.env.VERCEL);
@@ -63,7 +64,7 @@ export async function handler(req,res) {
   const method = req.method;
   if (url==='/health' && method==='GET') return json({ok:true});
   // Hosted requests use a configured HTTPS origin; forwarded headers are not trusted.
-  const allowedHost = origin ? host===origin.host || !!process.env.VERCEL && host===process.env.VERCEL_URL : ['localhost','127.0.0.1'].some(name => host === name+':'+server.address().port);
+  const allowedHost = process.env.VERCEL ? allowedOrigins.has('https://'+host) || host===process.env.VERCEL_URL : origin ? allowedOrigins.has('http://'+host) || allowedOrigins.has('https://'+host) : ['localhost','127.0.0.1'].some(name => host === name+':'+server.address().port);
   if (!allowedHost) return json({error:'Use the configured HERa address.'},403);
   if (url==='/api/founder-stats' && method==='GET') {
     const expected=process.env.HERA_FOUNDER_KEY || '', provided=req.headers['x-founder-key'] || '';
@@ -72,7 +73,7 @@ export async function handler(req,res) {
     const since=new Date(Date.now()-days*86400000).toISOString().slice(0,10);
     return json(await db.founderStats(since));
   }
-  if (['POST','PUT','DELETE'].includes(method) && req.headers.origin !== (process.env.VERCEL ? 'https://'+host : origin?.origin || 'http://'+host)) return json({error:'Open HERa directly in your browser.'},403);
+  if (['POST','PUT','DELETE'].includes(method) && !(process.env.VERCEL ? allowedOrigins.has(req.headers.origin) || req.headers.origin==='https://'+process.env.VERCEL_URL : allowedOrigins.has(req.headers.origin) || req.headers.origin===origin?.origin || req.headers.origin==='http://'+host)) return json({error:'Open HERa directly in your browser.'},403);
   try {
     if (method === 'GET' && Object.hasOwn(assets,url)) {
       const [file,type] = assets[url];
