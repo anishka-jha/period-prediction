@@ -300,7 +300,7 @@ screen.addEventListener('click',event=>{
   }
   if(button.id==='print') {
     if(!visit.from || !visit.to || visit.from>visit.to) toast('Choose a valid date range first.');
-    else window.print();
+    else {api('/api/report-opened','POST').catch(()=>{});window.print();}
   }
   if(button.id==='sign-in') openAccount();
   if(button.id==='import') $('#import-file').click();

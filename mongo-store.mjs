@@ -15,12 +15,14 @@ export async function openMongoStore(uri, databaseName) {
     const diary = database.collection('diary');
     const preferences = database.collection('preferences');
     const attempts = database.collection('login_attempts');
+    const activity = database.collection('activity');
     await Promise.all([
       users.createIndex({email:1},{unique:true}),
       diary.createIndex({user_id:1,date:1},{unique:true}),
       sessions.createIndex({user_id:1}),
       sessions.createIndex({expiresAt:1},{expireAfterSeconds:0}),
-      attempts.createIndex({expiresAt:1},{expireAfterSeconds:0})
+      attempts.createIndex({expiresAt:1},{expireAfterSeconds:0}),
+      activity.createIndex({user_id:1,day:1},{unique:true})
     ]);
 
     async function mutateDiary(userId, operation) {
@@ -45,7 +47,16 @@ export async function openMongoStore(uri, databaseName) {
         const value = await users.findOne({email});
         return value ? {...value,id:value._id} : null;
       },
-      createUser:async user => users.insertOne({_id:user.id,email:user.email,salt:user.salt,hash:user.hash,revision:0}),
+      createUser:async user => users.insertOne({_id:user.id,email:user.email,salt:user.salt,hash:user.hash,revision:0,createdAt:new Date()}),
+      recordActivity:async (userId,kind,day) => activity.updateOne({user_id:userId,day},{$inc:{[kind]:1}},{upsert:true}),
+      founderStats:async since => {
+        const [signups,active,totals]=await Promise.all([
+          users.countDocuments({createdAt:{$gte:new Date(since)}}),
+          activity.distinct('user_id',{day:{$gte:since}}),
+          activity.aggregate([{$match:{day:{$gte:since}}},{$group:{_id:null,opens:{$sum:'$opens'},logins:{$sum:'$logins'},entries:{$sum:'$entries'},reports:{$sum:'$reports'}}}]).next()
+        ]);
+        return {signups,activeUsers:active.length,...(totals||{opens:0,logins:0,entries:0,reports:0})};
+      },
       findSession:async (tokenHash,now) => {
         // TTL cleanup is asynchronous, so expiry is checked in the query as well.
         const session = await sessions.findOne({_id:tokenHash,expiresAt:{$gt:new Date(now)}});
@@ -73,6 +84,7 @@ export async function openMongoStore(uri, databaseName) {
       deleteAccount:async userId => mutateDiary(userId,async session => {
         // Keep transaction operations sequential, as required by MongoDB's driver.
         await diary.deleteMany({user_id:userId},{session});
+        await activity.deleteMany({user_id:userId},{session});
         await preferences.deleteOne({_id:userId},{session});
         await sessions.deleteMany({user_id:userId},{session});
         await users.deleteOne({_id:userId},{session});

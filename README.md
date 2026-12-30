@@ -20,6 +20,8 @@ Source repository: https://github.com/anishka-jha/period-prediction
 
 The hosted backend now supports MongoDB Atlas. Follow [VERCEL.md](VERCEL.md) to configure the Atlas URI and deploy. Install hosted dependencies with `npm ci`. The connection string belongs in Vercel's secret settings, outside source code.
 
+Founder usage totals are available at `/founder`. Configure a private `HERA_FOUNDER_KEY` of at least 24 characters in Vercel before using it. The dashboard counts accounts, opens, sign-ins, diary saves, and report preparation; it never displays diary contents.
+
 ## Included features
 
 - Account creation, login, logout and account deletion.

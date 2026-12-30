@@ -39,6 +39,7 @@ export async function accounts(db, secure=false) {
         const expected = Buffer.from(user?.hash || '0'.repeat(128),'hex');
         if (!timingSafeEqual(key,expected) || !user) return {status:401,error:'Email or password is incorrect.'};
       }
+      await db.recordActivity(user.id,'logins',new Date().toISOString().slice(0,10));
       const prior = tokenFor(req);
       if (prior) await db.revokeSession(digest(prior));
       const token = randomBytes(32).toString('hex');

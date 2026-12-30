@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {openDatabase} from './database.mjs';
 import {accounts} from './accounts.mjs';
+import {timingSafeEqual} from 'node:crypto';
 
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
 const configuredOrigin = process.env.APP_ORIGIN || (vercelHost ? 'https://'+vercelHost : null);
@@ -50,7 +51,7 @@ async function body(req, limit=16000) {
   return JSON.parse(value);
 }
 
-const assets = {'/':['index.html','text/html'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css'], '/cycle.mjs':['cycle.mjs','text/javascript']};
+const assets = {'/':['index.html','text/html'], '/founder':['founder.html','text/html'], '/founder.js':['founder.js','text/javascript'], '/app.js':['app.js','text/javascript'], '/style.css':['style.css','text/css'], '/cycle.mjs':['cycle.mjs','text/javascript']};
 const port = Number(process.env.PORT || 8090);
 export async function handler(req,res) {
   const json = (value,status=200) => {
@@ -64,6 +65,13 @@ export async function handler(req,res) {
   // Hosted requests use a configured HTTPS origin; forwarded headers are not trusted.
   const allowedHost = origin ? host===origin.host || !!process.env.VERCEL && host===process.env.VERCEL_URL : ['localhost','127.0.0.1'].some(name => host === name+':'+server.address().port);
   if (!allowedHost) return json({error:'Use the configured HERa address.'},403);
+  if (url==='/api/founder-stats' && method==='GET') {
+    const expected=process.env.HERA_FOUNDER_KEY || '', provided=req.headers['x-founder-key'] || '';
+    if (expected.length<24 || provided.length!==expected.length || !timingSafeEqual(Buffer.from(provided),Buffer.from(expected))) return json({error:'Founder access is not configured or the key is incorrect.'},401);
+    const days=Math.min(90,Math.max(1,Number(new URL(req.url,'http://local').searchParams.get('days'))||7));
+    const since=new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+    return json(await db.founderStats(since));
+  }
   if (['POST','PUT','DELETE'].includes(method) && req.headers.origin !== (process.env.VERCEL ? 'https://'+host : origin?.origin || 'http://'+host)) return json({error:'Open HERa directly in your browser.'},403);
   try {
     if (method === 'GET' && Object.hasOwn(assets,url)) {
@@ -84,6 +92,7 @@ export async function handler(req,res) {
     }
     const user = await auth.identify(req);
     if (url === '/api/state' && method === 'GET') {
+      if (user) await db.recordActivity(user.id,'opens',new Date().toISOString().slice(0,10));
       return json(user ? {user:{email:user.email},entries:await db.listEntries(user.id),settings:await db.getSettings(user.id)} : {user:null,entries:[],settings:{}});
     }
     if (url.startsWith('/api/') && !user) return json({error:'Sign in to access your diary.'},401);
@@ -102,6 +111,11 @@ export async function handler(req,res) {
       const entry = await body(req);
       if (!validEntry(entry)) return json({error:'Check the date, scores and flow. A period start requires light, medium or heavy flow.'},400);
       await db.saveEntry(user.id,selectFields(entry));
+      await db.recordActivity(user.id,'entries',new Date().toISOString().slice(0,10));
+      return json({ok:true});
+    }
+    if (url==='/api/report-opened' && method==='POST') {
+      await db.recordActivity(user.id,'reports',new Date().toISOString().slice(0,10));
       return json({ok:true});
     }
     if (url.startsWith('/api/entry/') && method === 'DELETE') {
