@@ -1,6 +1,6 @@
-# HERa
+# HERa Bloom
 
-HERa records cycle dates, symptoms and the impact on daily life, then prepares a summary you can review for an appointment.
+HERa Bloom is an educational women’s health diary. It records cycle dates, symptoms and daily impact, and prepares a summary you can review for an appointment.
 
 ## Open in VS Code and run locally
 
