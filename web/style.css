@@ -118,8 +118,8 @@ dialog::backdrop { background: #20352c80; backdrop-filter: blur(3px); }
   .brand img { width: 32px; height: 32px; }
   .brand span { font-size: 23px; }
   .rail > p, .rail-bottom { display: none; }
-  .rail nav { display: flex; gap: 3px; overflow-x: auto; margin-top: 5px; padding-bottom: 2px; scrollbar-width: thin; }
-  .rail nav a { flex: 0 0 auto; padding: 7px 10px; font-size: 12px; }
+  .rail nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-top: 5px; }
+  .rail nav a { min-width: 0; padding: 6px 3px; font-size: 12px; text-align: center; white-space: nowrap; }
   .rail nav a[aria-current="page"] { box-shadow: inset 0 -2px #e8a58e; }
   .shell { margin-left: 0; }
   .top { position: relative; padding: 10px 15px; }
