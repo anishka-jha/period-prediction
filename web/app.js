@@ -27,12 +27,15 @@ const modeTips = {
   symptoms:'Track symptoms and daily impact at your own pace.',
   conceive:'Keep a record of cycle starts and observations to discuss at a visit.',
   pregnancy:'Keep a diary of sleep, energy and questions for your prenatal visits.',
+  postpartum:'Make room for recovery, rest, feelings and questions for your care team.',
+  pcos:'Keep symptoms, everyday patterns and questions together for your next visit.',
   perimenopause:'Record bleeding changes, sleep and symptoms such as hot flashes using tags.'
 };
 let visit = {from:shift(today,-120),to:today,impact:true,scores:true,notes:false,questions:''};
 
 const active = () => demo ? sample : entries;
 const views = {low:'Low energy',steady:'Steady',focused:'Focused'};
+const modes = {cycle:'Period diary',symptoms:'Symptoms diary',conceive:'Trying to conceive',pregnancy:'Pregnancy diary',postpartum:'Postpartum diary',pcos:'PCOS support diary',perimenopause:'Perimenopause diary'};
 const range = () => estimate(active(),today);
 const page = () => location.hash.slice(1) || 'today';
 
@@ -78,14 +81,15 @@ function rangeCard() {
 
 function todayPage() {
   const value = active().find(log=>log.date===today);
-  const prompt = {low:'Keep today simple.',steady:'How are you feeling today?',focused:'See how your days connect.'};
+  const prompt = {low:'You can take today gently.',steady:'How are you feeling, really?',focused:'Notice the little patterns.'};
   const modeButtons = Object.entries(views).map(([key,name])=>'<button class="outline" data-view-choice="'+key+'" aria-pressed="'+(settings.view===key)+'">'+name+'</button>').join('');
-  const primary = '<section class="hero"><small>YOUR DAILY CHECK-IN</small><h1>'+prompt[settings.view]+'</h1><p>'+
-    (value?'Today’s entry is saved. You can add details any time.':'Record how you feel today so you can spot changes and remember what affected your routine.')+
-    '</p>'+(modeTips[settings.mode]?'<p>'+modeTips[settings.mode]+'</p>':'')+'<div class="actions"><button data-log="'+today+'">'+(value?'Edit today':'Log today')+'</button>'+
-    (settings.view==='focused'?'<a href="#insights">View insights</a>':'')+'</div></section>';
-  const chooser = '<section class="card"><h2>Choose your view</h2><div class="pills">'+modeButtons+'</div></section>';
-  const visitCard = '<section class="card"><h2>Prepare for a visit</h2><p>Choose which symptoms and daily impacts go into your report.</p><a href="#visit">Open Visit Prep →</a></section>';
+  const modeOptions=Object.entries(modes).map(([id,label])=>'<option value="'+id+'" '+(id===settings.mode?'selected':'')+'>'+label+'</option>').join('');
+  const primary = '<section class="journal-hero"><div class="hero-copy"><small class="eyebrow">A PRIVATE PAGE FOR YOU</small><h1>'+prompt[settings.view]+'</h1><p>'+
+    (value?'Today’s page is saved. Add more whenever you like.':'Your feelings, energy, pain and changes deserve a little space. Write down what today feels like, in your own words.')+
+    '</p>'+(modeTips[settings.mode]?'<p class="hero-note">'+modeTips[settings.mode]+'</p>':'')+'<div class="actions"><button class="primary-action" data-log="'+today+'">'+(value?'Edit today’s page':'Write today’s page')+'</button>'+
+    (settings.view==='focused'?'<a class="soft-link" href="#insights">See my patterns</a>':'')+'</div><span class="hero-signoff">One day at a time · always your story</span></div><div class="hero-art-wrap"><img class="hero-art" src="/bloom-journal.svg" alt="An illustrated woman sitting with an open journal among leaves and flowers"></div></section>';
+  const chooser = '<section class="journal-switch card"><div><small class="eyebrow">MAKE THIS SPACE YOURS</small><h2>Choose your journal lens</h2><p class="muted">Pick a life-stage diary and a view that suits today.</p></div><div class="journal-pickers"><label>My journal<select id="mode">'+modeOptions+'</select></label><div><small class="picker-label">My view</small><div class="pills">'+modeButtons+'</div></div></div></section>';
+  const visitCard = '<section class="card visit-card"><div class="card-flower">✿</div><small class="eyebrow">WHEN YOU’RE READY</small><h2>Bring your story to a visit</h2><p>Choose the days and details you’d like to include in a personal summary.</p><a class="soft-link" href="#visit">Prepare my visit summary <span aria-hidden="true">↗</span></a></section>';
   if(settings.view==='low') return primary+chooser+rangeCard();
   return primary+chooser+'<div class="grid">'+(settings.view==='focused'?chart('pain','Recent pain',10):rangeCard())+visitCard+'</div>'+
     (settings.view==='focused'?'<div class="spaced">'+rangeCard()+'</div>':'');
@@ -150,7 +154,6 @@ function visitPage() {
 }
 
 function settingsPage() {
-  const modes={cycle:'Period tracking',symptoms:'Symptoms only',conceive:'Trying to conceive diary',pregnancy:'Pregnancy diary',perimenopause:'Perimenopause diary'};
   const options=Object.entries(modes).map(([id,label])=>'<option value="'+id+'" '+(id===settings.mode?'selected':'')+'>'+label+'</option>').join('');
   const controls=user ? '<p>Signed in as '+escape(user.email)+'</p><div class="actions"><button class="outline" id="export">Export JSON</button><button class="outline" id="import">Import JSON</button><input id="import-file" type="file" accept=".json,application/json" hidden><button class="outline" id="clear">Clear diary</button><button class="outline" id="logout">Sign out</button><button class="outline" id="delete-account">Delete account</button></div>'
     : '<p>Create an account to save a personal diary.</p><button id="sign-in">Sign in or create account</button>';
@@ -192,6 +195,8 @@ function openEntry(date) {
   form.elements.tags.placeholder = {
     conceive:'e.g. temperature note, appointment',
     pregnancy:'e.g. nausea, prenatal visit',
+    postpartum:'e.g. rest, recovery, care-team question',
+    pcos:'e.g. symptom change, appointment question',
     perimenopause:'e.g. hot flashes, night sweats'
   }[settings.mode] || 'e.g. headache, exercise';
   editor.showModal();

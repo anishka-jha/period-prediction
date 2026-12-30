@@ -131,7 +131,7 @@ export async function handler(req,res) {
     }
     if (url === '/api/settings' && method === 'PUT') {
       const {view,mode,reminder} = (await body(req)) || {};
-      if (!['steady','low','focused'].includes(view) || !['cycle','symptoms','conceive','pregnancy','perimenopause'].includes(mode)
+      if (!['steady','low','focused'].includes(view) || !['cycle','symptoms','conceive','pregnancy','postpartum','pcos','perimenopause'].includes(mode)
         || typeof reminder !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$|^$/.test(reminder)) return json({error:'Invalid preferences.'},400);
       await db.saveSettings(user.id,{view,mode,reminder});
       return json({ok:true});

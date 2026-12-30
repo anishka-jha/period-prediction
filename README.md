@@ -1,6 +1,6 @@
 # HERa Bloom
 
-HERa Bloom is an educational women’s health diary. It records cycle dates, symptoms and daily impact, and prepares a summary you can review for an appointment.
+HERa Bloom is an educational women’s health journal. It gives people a personal space for period, symptom, PCOS-support, pregnancy, postpartum and perimenopause notes, and prepares a summary they can choose to review at an appointment.
 
 ## Open in VS Code and run locally
 
